@@ -11,6 +11,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from tkinter import messagebox, ttk
 
 from newsbot.cli import load_env_file, main as cli_main
+from newsbot.single_instance import SingleInstance
 from newsbot.paths import app_dir
 from newsbot.pipeline import min_interval, next_publish_at, open_state, post_interval_minutes
 from newsbot.schedule_win import (
@@ -34,8 +35,19 @@ ENV_KEYS = (
 
 
 def run_gui() -> None:
+    instance = SingleInstance("FeiGeNews")
+    if not instance.primary:
+        instance.request_focus("FeiGeNews")
+        return
     root = tk.Tk()
-    App(root)
+    app = App(root)
+
+    def watch_second_launch() -> None:
+        if instance.was_requested():
+            app._restore_from_tray()
+        root.after(200, watch_second_launch)
+
+    root.after(200, watch_second_launch)
     root.mainloop()
 
 

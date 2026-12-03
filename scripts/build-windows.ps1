@@ -15,5 +15,7 @@ if (-not (Test-Path $python)) {
     --hidden-import urllib3 `
     --hidden-import newsbot.schedule_win `
     --hidden-import newsbot.tray_win `
+    --hidden-import newsbot.single_instance `
     launch.py
-Write-Host "Built: $root\dist\FeiGeNews.exe"
+Copy-Item -Force (Join-Path $root "dist\FeiGeNews.exe") (Join-Path $root "FeiGeNews.exe")
+Write-Host "Built: $root\FeiGeNews.exe"
