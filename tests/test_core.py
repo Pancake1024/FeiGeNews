@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from newsbot.compose import compose, plain_post, weighted_len
-from newsbot.pipeline import choose, make_pending, pending_usable, rank_limit
+from newsbot.pipeline import choose, make_pending, next_publish_at, pending_usable, rank_limit
 from newsbot.rss import Story, canonical_url, is_news_url, parse_date, parse_feed
 from newsbot.store import State
 from newsbot.summarize import SummaryError, probe, rank_important, summarize
@@ -250,6 +250,20 @@ class ChooseTests(unittest.TestCase):
         finally:
             os.environ.pop("HOT_KEYWORDS", None)
             os.environ.pop("AI_API_KEY", None)
+
+    def test_next_publish_waits_for_the_interval_and_the_hourly_task(self):
+        now = datetime(2026, 12, 3, 4, 0, tzinfo=timezone.utc)
+        last = now - timedelta(minutes=30)
+        interval = timedelta(minutes=180)
+        self.assertEqual(next_publish_at(last, interval, now, None), last + interval)
+        self.assertEqual(next_publish_at(None, interval, now, None), now)
+        task_next = now + timedelta(minutes=10)
+        self.assertEqual(
+            next_publish_at(last, interval, now, task_next),
+            task_next + timedelta(hours=3),
+        )
+        later_task = last + interval + timedelta(minutes=5)
+        self.assertEqual(next_publish_at(last, interval, now, later_task), later_task)
 
     def test_rank_limit_defaults_to_fifty_and_can_be_narrowed(self):
         os.environ.pop("AI_RANK_LIMIT", None)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -35,6 +36,33 @@ def min_interval() -> timedelta:
 
 def post_interval_minutes() -> int:
     return int(min_interval().total_seconds() // 60)
+
+
+def next_publish_at(
+    last: datetime | None,
+    interval: timedelta,
+    now: datetime,
+    task_next: datetime | None,
+) -> datetime:
+    """When the next post can go out. With an automatic task, align to its hourly runs."""
+    now = _aware(now)
+    allowed = now if last is None else max(now, _aware(last) + interval)
+    if task_next is None:
+        return allowed
+    task_next = _aware(task_next)
+    if task_next < now:
+        task_next = now
+    if task_next >= allowed:
+        return task_next
+    step = timedelta(hours=1)
+    skips = math.ceil((allowed - task_next) / step)
+    return task_next + step * skips
+
+
+def _aware(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def hot_keywords() -> tuple[str, ...]:

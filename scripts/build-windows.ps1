@@ -13,5 +13,6 @@ if (-not (Test-Path $python)) {
     --hidden-import oauthlib `
     --hidden-import certifi `
     --hidden-import urllib3 `
+    --hidden-import newsbot.schedule_win `
     launch.py
 Write-Host "Built: $root\dist\FeiGeNews.exe"

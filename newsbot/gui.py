@@ -4,6 +4,7 @@ import io
 import os
 import sys
 import threading
+from datetime import datetime, timezone
 import tkinter as tk
 import tkinter.font as tkfont
 from contextlib import redirect_stderr, redirect_stdout
@@ -11,8 +12,15 @@ from tkinter import messagebox, ttk
 
 from newsbot.cli import load_env_file, main as cli_main
 from newsbot.paths import app_dir
-from newsbot.pipeline import open_state, post_interval_minutes
-from newsbot.schedule_win import install_task, remove_task, set_enabled, supported, task_status
+from newsbot.pipeline import min_interval, next_publish_at, open_state, post_interval_minutes
+from newsbot.schedule_win import (
+    install_task,
+    remove_task,
+    set_enabled,
+    supported,
+    status_text,
+    task_snapshot,
+)
 from newsbot.sources import load_feed_entries, save_feed_entries
 from newsbot.watch import HANDLE_RE, WATCH_PATH, load_watch_config
 
@@ -45,7 +53,14 @@ class App:
         self._load_settings()
         self._show_saved_draft()
         self._load_history()
+        self._countdown_tick = 0
+        self._task_next = None
+        self._task_state = ""
+        self._task_known = False
+        self._querying_task = False
         self._show_task_status()
+        self._tick_countdown()
+        root.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _style(self) -> None:
         style = ttk.Style()
@@ -54,6 +69,7 @@ class App:
         style.configure("TButton", padding=(10, 6))
         style.configure("TLabel", font=(self.font, 10))
         style.configure("Title.TLabel", font=(self.font, 16, "bold"))
+        style.configure("Countdown.TLabel", font=(self.font, 14, "bold"))
         style.configure("Hint.TLabel", font=(self.font, 9), foreground="#555555")
 
     def _build(self) -> None:
@@ -62,7 +78,7 @@ class App:
         ttk.Label(frame, text="FeiGeNews", style="Title.TLabel").pack(anchor="w")
         ttk.Label(
             frame,
-            text="获取草稿、发帖、填写密钥和关注账号、查看历史。自动运行设好后可以关掉窗口。",
+            text="获取草稿、发帖、填写密钥和关注账号、查看历史。关掉窗口会先暂停自动发布。",
             style="Hint.TLabel",
         ).pack(anchor="w", pady=(2, 10))
 
@@ -83,6 +99,8 @@ class App:
         return page
 
     def _build_publish(self, page: ttk.Frame) -> None:
+        self.next_post = ttk.Label(page, text="下次发布：计算中…", style="Countdown.TLabel")
+        self.next_post.pack(anchor="w", pady=(0, 6))
         self.draft_meta = ttk.Label(page, text="还没有草稿。", style="Hint.TLabel")
         self.draft_meta.pack(anchor="w")
         self.draft = _text(page, height=12)
@@ -272,7 +290,8 @@ class App:
             return
         row = ttk.Frame(page)
         row.pack(anchor="w")
-        self._button(row, "开始自动运行", self._install_task).pack(side="left")
+        self.start_button = self._button(row, "开始自动运行", self._install_task)
+        self.start_button.pack(side="left")
         self._button(row, "暂停", lambda: self._change_task(False)).pack(side="left", padx=6)
         self._button(row, "恢复", lambda: self._change_task(True)).pack(side="left")
         self._button(row, "删除任务", self._remove_task).pack(side="left", padx=6)
@@ -433,6 +452,7 @@ class App:
         WATCH_PATH.write_text(_watch_text(self.excludes.get(), accounts), encoding="utf-8-sig")
         enabled = sum(1 for item in feeds if item["enabled"])
         self.status.configure(text=f"配置已保存。启用 {enabled} 个新闻源，{len(accounts)} 个关注账号。")
+        self._paint_countdown()
 
     def _show_saved_draft(self) -> None:
         pending = open_state().pending
@@ -475,7 +495,22 @@ class App:
     def _show_task_status(self) -> None:
         if not hasattr(self, "task_label"):
             return
-        self.task_label.configure(text="当前状态：" + task_status())
+        state, nxt = task_snapshot()
+        self._task_state = state
+        self._task_next = nxt
+        self._task_known = True
+        self.task_label.configure(text="当前状态：" + status_text(state))
+        self._apply_schedule_buttons()
+        self._paint_countdown()
+
+    def _apply_schedule_buttons(self) -> None:
+        button = getattr(self, "start_button", None)
+        if button is None or not self._task_known or self.busy:
+            return
+        if self._task_state in {"Ready", "Running", "Disabled", "Queued"}:
+            button.state(["disabled"])
+        else:
+            button.state(["!disabled"])
 
     def _tab_changed(self, _event=None) -> None:
         if self.notebook.tab(self.notebook.select(), "text") == "自动运行":
@@ -496,6 +531,73 @@ class App:
         _set_text(self.output, text or "完成。")
         self._show_saved_draft()
         self._load_history()
+        self._paint_countdown()
+
+    def _tick_countdown(self) -> None:
+        self._countdown_tick += 1
+        if self._countdown_tick == 1 or self._countdown_tick % 60 == 0:
+            self._reload_task_next()
+        self._paint_countdown()
+        self.root.after(1000, self._tick_countdown)
+
+    def _reload_task_next(self) -> None:
+        if self._querying_task:
+            return
+        self._querying_task = True
+
+        def target() -> None:
+            try:
+                state, result = task_snapshot()
+            except Exception:
+                state, result = "unknown", None
+
+            def finish() -> None:
+                self._querying_task = False
+                self._task_state = state
+                self._task_next = result
+                self._task_known = True
+                self._apply_schedule_buttons()
+                self._paint_countdown()
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                self._querying_task = False
+
+        threading.Thread(target=target, daemon=True).start()
+
+    def _paint_countdown(self) -> None:
+        if not hasattr(self, "next_post"):
+            return
+        if not self._task_known:
+            self.next_post.configure(text="下次发布：计算中…")
+            return
+        if self._task_state == "Disabled":
+            self.next_post.configure(text="下次发布：已暂停")
+            return
+        load_env_file()
+        last = open_state().last_posted_at()
+        now = datetime.now(timezone.utc)
+        task_next = self._task_next if self._task_known else None
+        target = next_publish_at(last, min_interval(), now, task_next)
+        remaining = int((target - now).total_seconds())
+        if remaining <= 0:
+            text = "下次发布：现在可以发"
+        else:
+            days, rest = divmod(remaining, 86400)
+            hours, rest = divmod(rest, 3600)
+            minutes, seconds = divmod(rest, 60)
+            parts = []
+            if days:
+                parts.append(f"{days}天")
+            if days or hours:
+                parts.append(f"{hours}小时")
+            parts.append(f"{minutes:02d}分{seconds:02d}秒")
+            when = target.astimezone().strftime("%H:%M")
+            text = f"下次发布：{''.join(parts)}后（{when}）"
+        if self._task_known and self._task_next is None:
+            text += "（自动运行未开启）"
+        self.next_post.configure(text=text)
 
     def _after_check(self, text: str) -> None:
         _set_text(self.check_output, text or "检查完成。")
@@ -572,6 +674,19 @@ class App:
             return
         self._run_task(install_task)
 
+    def _on_close(self) -> None:
+        if self.busy:
+            messagebox.showinfo("请稍候", "当前操作还没完成，完成后再关闭。")
+            return
+        if not messagebox.askokcancel("关闭", "关闭窗口会暂停自动发布，到点不再发帖。确定关闭？"):
+            return
+        if supported():
+            result = set_enabled(False)
+            if result == "操作没有完成。":
+                messagebox.showerror("没有暂停", "自动发布没有暂停，窗口保持打开。")
+                return
+        self.root.destroy()
+
     def _change_task(self, enabled: bool) -> None:
         self._run_task(lambda: set_enabled(enabled))
 
@@ -628,6 +743,7 @@ class App:
         self.busy = False
         for button in self.buttons:
             button.state(["!disabled"])
+        self._apply_schedule_buttons()
         if error is not None:
             self.status.configure(text="这次没有完成。")
             messagebox.showerror("FeiGeNews", str(error))
