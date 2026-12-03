@@ -1,0 +1,162 @@
+[
+  {
+    "name": "BBC",
+    "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "enabled": true
+  },
+  {
+    "name": "Guardian",
+    "url": "https://www.theguardian.com/world/rss",
+    "enabled": true
+  },
+  {
+    "name": "Al Jazeera",
+    "url": "https://www.aljazeera.com/xml/rss/all.xml",
+    "enabled": true
+  },
+  {
+    "name": "DW",
+    "url": "https://rss.dw.com/rdf/rss-en-world",
+    "enabled": true
+  },
+  {
+    "name": "France 24",
+    "url": "https://www.france24.com/en/europe/rss",
+    "enabled": true
+  },
+  {
+    "name": "France 24",
+    "url": "https://www.france24.com/en/africa/rss",
+    "enabled": true
+  },
+  {
+    "name": "France 24",
+    "url": "https://www.france24.com/en/americas/rss",
+    "enabled": true
+  },
+  {
+    "name": "France 24",
+    "url": "https://www.france24.com/en/middle-east/rss",
+    "enabled": true
+  },
+  {
+    "name": "France 24",
+    "url": "https://www.france24.com/en/asia-pacific/rss",
+    "enabled": true
+  },
+  {
+    "name": "UN News",
+    "url": "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
+    "enabled": true
+  },
+  {
+    "name": "NPR",
+    "url": "https://feeds.npr.org/1004/rss.xml",
+    "enabled": true
+  },
+  {
+    "name": "ABC",
+    "url": "https://www.abc.net.au/news/feed/51120/rss.xml",
+    "enabled": true
+  },
+  {
+    "name": "PBS",
+    "url": "https://www.pbs.org/newshour/feeds/rss/world",
+    "enabled": true
+  },
+  {
+    "name": "Sky News",
+    "url": "https://feeds.skynews.com/feeds/rss/world.xml",
+    "enabled": true
+  },
+  {
+    "name": "RTE",
+    "url": "https://www.rte.ie/feeds/rss/?index=/news/world/",
+    "enabled": true
+  },
+  {
+    "name": "RFI",
+    "url": "https://www.rfi.fr/en/rss",
+    "enabled": true
+  },
+  {
+    "name": "CNA",
+    "url": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",
+    "enabled": true
+  },
+  {
+    "name": "RNZ",
+    "url": "https://www.rnz.co.nz/rss/world.xml",
+    "enabled": true
+  },
+  {
+    "name": "NYT",
+    "url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+    "enabled": true
+  },
+  {
+    "name": "Washington Post",
+    "url": "https://feeds.washingtonpost.com/rss/world",
+    "enabled": true
+  },
+  {
+    "name": "Spiegel",
+    "url": "https://www.spiegel.de/international/index.rss",
+    "enabled": true
+  },
+  {
+    "name": "Le Monde",
+    "url": "https://www.lemonde.fr/en/rss/une.xml",
+    "enabled": true
+  },
+  {
+    "name": "El Pais",
+    "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/english.elpais.com/portada",
+    "enabled": true
+  },
+  {
+    "name": "The Hindu",
+    "url": "https://www.thehindu.com/news/international/feeder/default.rss",
+    "enabled": true
+  },
+  {
+    "name": "Japan Times",
+    "url": "https://www.japantimes.co.jp/feed/",
+    "enabled": true
+  },
+  {
+    "name": "Mainichi",
+    "url": "https://mainichi.jp/rss/etc/english_latest.rss",
+    "enabled": true
+  },
+  {
+    "name": "Yonhap",
+    "url": "https://en.yna.co.kr/RSS/news.xml",
+    "enabled": true
+  },
+  {
+    "name": "SCMP",
+    "url": "https://www.scmp.com/rss/318206/feed",
+    "enabled": true
+  },
+  {
+    "name": "BBC中文",
+    "url": "https://feeds.bbci.co.uk/zhongwen/simp/rss.xml",
+    "enabled": true
+  },
+  {
+    "name": "DW中文",
+    "url": "https://rss.dw.com/rdf/rss-chi-all",
+    "enabled": true
+  },
+  {
+    "name": "纽约时报中文",
+    "url": "https://cn.nytimes.com/rss/",
+    "enabled": true
+  },
+  {
+    "name": "WHO",
+    "url": "https://www.who.int/rss-feeds/news-english.xml",
+    "enabled": true
+  }
+]

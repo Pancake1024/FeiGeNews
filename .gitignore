@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+data/state.json
+data/pending.txt
+data/log.txt
+data/watch_ids.json
+data/*.tmp
+data/.lock
