@@ -58,9 +58,14 @@ class App:
         self._task_state = ""
         self._task_known = False
         self._querying_task = False
+        self._tray = None
+        self._tray_after = None
+        self._hiding_to_tray = False
         self._show_task_status()
         self._tick_countdown()
         root.protocol("WM_DELETE_WINDOW", self._on_close)
+        if sys.platform == "win32":
+            root.bind("<Unmap>", self._minimize_to_tray)
 
     def _style(self) -> None:
         style = ttk.Style()
@@ -78,7 +83,7 @@ class App:
         ttk.Label(frame, text="FeiGeNews", style="Title.TLabel").pack(anchor="w")
         ttk.Label(
             frame,
-            text="获取草稿、发帖、填写密钥和关注账号、查看历史。关掉窗口会先暂停自动发布。",
+            text="获取草稿、发帖、填写密钥和关注账号、查看历史。最小化会收到托盘；关掉窗口会先暂停自动发布。",
             style="Hint.TLabel",
         ).pack(anchor="w", pady=(2, 10))
 
@@ -674,7 +679,68 @@ class App:
             return
         self._run_task(install_task)
 
+    def _minimize_to_tray(self, event: tk.Event) -> None:
+        if event.widget is not self.root or self._hiding_to_tray:
+            return
+        try:
+            iconic = self.root.state() == "iconic"
+        except tk.TclError:
+            return
+        if not iconic:
+            return
+        self._hiding_to_tray = True
+        try:
+            self.root.withdraw()
+            if not self._ensure_tray():
+                self.root.deiconify()
+                self.root.iconify()
+        finally:
+            self._hiding_to_tray = False
+
+    def _ensure_tray(self) -> bool:
+        if self._tray is None:
+            from newsbot.tray_win import TrayIcon
+
+            self._tray = TrayIcon(self._restore_from_tray, self._on_close)
+        shown = self._tray.show()
+        if shown and self._tray_after is None:
+            self._pump_tray()
+        return shown
+
+    def _pump_tray(self) -> None:
+        action = ""
+        if self._tray is not None:
+            self._tray.pump()
+            action = self._tray.take_pending()
+        if action == "open":
+            self._restore_from_tray()
+        elif action == "exit":
+            self._on_close()
+        try:
+            if self._tray is not None and self.root.winfo_exists():
+                self._tray_after = self.root.after(150, self._pump_tray)
+        except tk.TclError:
+            return
+
+    def _restore_from_tray(self) -> None:
+        self.root.deiconify()
+        try:
+            self.root.state("normal")
+        except tk.TclError:
+            return
+        self.root.lift()
+        self.root.focus_force()
+
+    def _remove_tray(self) -> None:
+        if self._tray_after is not None:
+            self.root.after_cancel(self._tray_after)
+            self._tray_after = None
+        if self._tray is not None:
+            self._tray.remove()
+            self._tray = None
+
     def _on_close(self) -> None:
+        self._restore_from_tray()
         if self.busy:
             messagebox.showinfo("请稍候", "当前操作还没完成，完成后再关闭。")
             return
@@ -685,6 +751,7 @@ class App:
             if result == "操作没有完成。":
                 messagebox.showerror("没有暂停", "自动发布没有暂停，窗口保持打开。")
                 return
+        self._remove_tray()
         self.root.destroy()
 
     def _change_task(self, enabled: bool) -> None:
